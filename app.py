@@ -8,7 +8,6 @@ from advanced import type_sql
 from advanced_gui import AdvancedGUI
 from tcl_setup import configure_tcl
 from reports_gui import ReportsGUI
-from windows_gui import WindowsGUI
 
 
 def combo(parent, values=(), initial="", width=22, readonly=True):
@@ -54,7 +53,7 @@ def table_view(parent):
     return frame, tree, populate
 
 
-class App(WindowsGUI, ReportsGUI, AdvancedGUI, tk.Tk):
+class App(ReportsGUI, AdvancedGUI, tk.Tk):
     _table_view = staticmethod(table_view)
 
     def __init__(self):
@@ -70,8 +69,6 @@ class App(WindowsGUI, ReportsGUI, AdvancedGUI, tk.Tk):
         self.conditions = []
         self.aggregates = []
         self.computed = []
-        self.output_conditions = []
-        self.output_filter_label = tk.StringVar(value="После SELECT: нет фильтров")
         self.grouping = None
         self.status = tk.StringVar(value="Подключись к PostgreSQL")
         style = ttk.Style(self)
@@ -191,7 +188,6 @@ class App(WindowsGUI, ReportsGUI, AdvancedGUI, tk.Tk):
         ttk.Button(top, text="Записи", command=lambda: self.safe(self.records)).pack(side="left", padx=4)
         ttk.Button(top, text="Отдельное окно вывода", command=lambda: self.safe(self.open_results)).pack(side="left", padx=4)
         ttk.Button(top, text="Строковые функции", command=lambda: self.safe(self.strings)).pack(side="right")
-        ttk.Button(top, text="RANK / LAG / LEAD", command=lambda: self.safe(self.window_dialog)).pack(side="left", padx=4)
         self.source_label = tk.StringVar(value="Источник не выбран")
         ttk.Label(self.data, textvariable=self.source_label).pack(anchor="w")
         split = ttk.Panedwindow(self.data, orient="horizontal")
@@ -237,7 +233,6 @@ class App(WindowsGUI, ReportsGUI, AdvancedGUI, tk.Tk):
         self.expression_list = tk.Listbox(controls, height=3, exportselection=False)
         self.expression_list.pack(fill="x")
         ttk.Button(controls, text="Удалить выражение", command=self.remove_expression).pack(fill="x")
-        ttk.Button(controls, text="+ Оконная функция", command=lambda: self.safe(self.window_dialog)).pack(fill="x", pady=3)
         ttk.Label(controls, text="WHERE · фильтры через AND").pack(anchor="w", pady=(7, 0))
         self.filter_list = tk.Listbox(controls, height=3, exportselection=False)
         self.filter_list.pack(fill="x")
@@ -260,8 +255,6 @@ class App(WindowsGUI, ReportsGUI, AdvancedGUI, tk.Tk):
         ttk.Button(top, text="Выполнить SELECT", command=lambda: self.safe(self.open_results)).pack(side="left", padx=4)
         ttk.Button(controls, text="Обновить список сортировки", command=self.update_order).pack(fill="x")
         ttk.Label(results, text="Результат · нажми заголовок для сортировки").pack(anchor="w")
-        ttk.Button(results, text="Фильтры вычисленного результата", command=lambda: self.safe(self.output_filter_dialog)).pack(anchor="w", pady=3)
-        ttk.Label(results, textvariable=self.output_filter_label, wraplength=600).pack(anchor="w")
         frame, self.tree, self.populate = table_view(results)
         frame.pack(fill="both", expand=True)
         ttk.Label(results, text="SQL запроса").pack(anchor="w", pady=(6, 0))
@@ -281,8 +274,6 @@ class App(WindowsGUI, ReportsGUI, AdvancedGUI, tk.Tk):
         self.conditions = []
         self.aggregates = []
         self.computed = []
-        self.output_conditions = []
-        self.update_output_filter_label()
         self.grouping = None
         self.grouping_label.set("Обычный GROUP BY")
         self.clear_having()
@@ -304,7 +295,9 @@ class App(WindowsGUI, ReportsGUI, AdvancedGUI, tk.Tk):
         return [box.get(i) for i in box.curselection()]
 
     def update_order(self):
-        values = self.output_columns()
+        values = self.selected_values(self.selected) + [a.alias for a in self.aggregates] + [e.alias for e in self.computed]
+        if self.grouping and self.grouping.mask and self.grouping.columns:
+            values.append('grouping_mask')
         self.order_box.configure(values=[""] + values)
         if self.order_var.get() not in values:
             self.order_var.set("")
@@ -369,7 +362,7 @@ class App(WindowsGUI, ReportsGUI, AdvancedGUI, tk.Tk):
         self.update_order()
         return select_sql(self.source, self.columns, self.selected_values(self.selected),
                                  self.conditions, self.selected_values(self.group), self.aggregates,
-                                 self.having, self.order_var.get(), self.direction.get()=="DESC", self.computed,self.grouping,self.output_conditions)
+                                 self.having, self.order_var.get(), self.direction.get()=="DESC", self.computed,self.grouping)
 
     def preview(self):
         sql, params = self.current_query()

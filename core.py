@@ -60,7 +60,7 @@ class Aggregate:
 
 
 def select_sql(source, columns, selected, conditions=(), groups=(), aggregates=(), having=None,
-               order=None, descending=False, computed=(), grouping=None, result_conditions=()):
+               order=None, descending=False, computed=(), grouping=None):
     """source is a trusted SQL fragment built by table_source/join_source."""
     grouping_clause = grouping.sql() if grouping else None
     if grouping:
@@ -121,16 +121,6 @@ def select_sql(source, columns, selected, conditions=(), groups=(), aggregates=(
             raise ValueError("Некорректный HAVING.")
         sql += f" HAVING {a.sql()} {op} %s"
         params.append(value)
-    if result_conditions:
-        # WHERE in the outer query filters already calculated window ranks/values.
-        parts = []
-        for cond in result_conditions:
-            if not isinstance(cond, Condition) or cond.column not in list(selected) + aliases:
-                raise ValueError("Фильтр результата требует выводимый столбец. Измени или очисти фильтры результата.")
-            part, values = cond.sql()
-            parts.append(part)
-            params.extend(values)
-        sql = "SELECT * FROM (" + sql + ") AS result_rows WHERE " + " AND ".join(parts)
     if order:
         if order not in list(selected) + aliases:
             raise ValueError("Сортировка доступна по выводимым столбцам.")

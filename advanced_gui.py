@@ -126,7 +126,7 @@ class AdvancedGUI:
             self.preview()
             return
         win = self.result_window = tk.Toplevel(self)
-        win.title("Вывод данных — фильтры, подзапросы и оконные функции")
+        win.title("Вывод данных — фильтры и подзапросы")
         win.geometry("950x650")
         top = ttk.Frame(win, padding=8)
         top.pack(fill="x")
@@ -137,8 +137,6 @@ class AdvancedGUI:
         ttk.Label(win, text="Активные условия WHERE (AND)").pack(anchor="w", padx=8)
         self.result_filter_list = tk.Listbox(win, height=4, exportselection=False)
         self.result_filter_list.pack(fill="x", padx=8, pady=4)
-        ttk.Button(win, text="Фильтры вычисленного результата", command=lambda: guard(win, lambda: self.output_filter_dialog(win))).pack(anchor="w", padx=8)
-        ttk.Label(win, textvariable=self.output_filter_label, wraplength=850).pack(anchor="w", padx=8, pady=4)
         frame, _, self.result_populate = self._table_view(win)
         frame.pack(fill="both", expand=True, padx=8, pady=5)
         self.result_count = tk.StringVar()
@@ -176,8 +174,7 @@ class AdvancedGUI:
             raise ValueError("Псевдоним уже занят.")
         expression.sql()
         self.computed.append(expression)
-        label = getattr(expression, "function", type(expression).__name__.replace('Expression',''))
-        self.expression_list.insert("end", f"{expression.alias}: {label}")
+        self.expression_list.insert("end", f"{expression.alias}: {type(expression).__name__.replace('Expression','')}")
         self.update_order()
 
     def remove_expression(self):
